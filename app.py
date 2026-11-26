@@ -4,7 +4,7 @@ import streamlit as st
 
 from advice import make_advice, predict_risk
 from risk import calc_risk
-from weather import get_forecast
+from weather import CITY_DATASETS, fetch_cwa_city, get_forecast, list_towns, parse_cwa, to_daily
 
 st.set_page_config(page_title="霉不了", page_icon="🍄", layout="wide")
 st.title("霉不了：AI 居家防霉預警")
@@ -17,9 +17,41 @@ now_date = st.select_slider("選擇查看日期（展示用）", options=dates, 
 now = pd.Timestamp(now_date) + pd.Timedelta(hours=23, minutes=50)
 data_now = df[df["time"] <= now]
 
+# ---- 天氣預報：有授權碼就用氣象署真實預報，否則用模擬預報 ----
+@st.cache_data(ttl=3600)  # 同一個縣市 1 小時內只抓一次，不會一直呼叫 API
+def load_city(api_key, city):
+    return fetch_cwa_city(api_key, city)
+
+
+try:
+    api_key = st.secrets["CWA_API_KEY"]
+except Exception:
+    api_key = None
+
+use_real = st.toggle("使用中央氣象署即時預報", value=api_key is not None,
+                     disabled=api_key is None)
+weather_source = "模擬預報"
+forecast = get_forecast(now_date)
+if use_real:
+    c1, c2 = st.columns(2)
+    city = c1.selectbox("縣市", list(CITY_DATASETS), index=list(CITY_DATASETS).index("新北市"))
+    try:
+        city_data = load_city(api_key, city)
+        towns = list_towns(city_data)
+        default = towns.index("新莊區") if "新莊區" in towns else 0
+        town = c2.selectbox("鄉鎮區", towns, index=default)
+        real = to_daily(parse_cwa(city_data, town))
+        if len(real) >= 3:
+            forecast = real
+            weather_source = f"中央氣象署開放資料平臺（{city}{town} 鄉鎮天氣預報－未來一週）"
+        else:
+            st.warning("氣象署資料筆數不足，先改用模擬預報。")
+    except Exception:
+        # 不把錯誤細節印在網頁上，因為網址裡含有授權碼
+        st.warning("氣象署資料暫時抓不到，先改用模擬預報。")
+
 # 先把三頁都會用到的資料算好
 risk = calc_risk(data_now)
-forecast = get_forecast(now_date)
 future = predict_risk(risk, forecast)
 tips, need_dehumidifier = make_advice(risk, future, forecast)
 
@@ -50,11 +82,12 @@ with tab1:
 # ==================== 第 2 頁：天氣預警 ====================
 with tab2:
     st.subheader("未來 7 天天氣預報")
-    st.caption("目前為模擬預報，之後會換成中央氣象署開放資料。")
+    st.caption(f"資料來源：{weather_source}")
     cols = st.columns(len(forecast))
     for col, (_, f) in zip(cols, forecast.iterrows()):
         col.markdown(f"**{f['date'].strftime('%m/%d')}**")
         col.markdown(f"### {weather_icons[f['weather']]}")
+        col.caption(f["weather_text"])
         col.caption(f"降雨 {f['rain_prob']}%\n\n濕度 {f['outdoor_rh']}%\n\n{f['temp']}°C")
 
     st.subheader("未來 3 天預測風險")
