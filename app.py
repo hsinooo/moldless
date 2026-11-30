@@ -58,6 +58,11 @@ risk = calc_risk(data_now)
 future = predict_risk(risk, forecast)
 tips, need_dehumidifier = make_advice(risk, future, forecast)
 
+def spacer(height=32):
+    """在區塊之間留一段空白"""
+    st.markdown(f'<div style="height:{height}px"></div>', unsafe_allow_html=True)
+
+
 tab1, tab2, tab3, tab4 = st.tabs(["🏠 風險總覽", "🌦️ 天氣預警", "💡 建議與除濕機", "⚙️ 裝置管理"])
 
 # ==================== 第 1 頁：風險總覽 ====================
@@ -68,6 +73,7 @@ with tab1:
 
     st.dataframe(risk, hide_index=True, width="stretch")
 
+    spacer()
     st.subheader("最近 7 天濕度變化")
     last7 = data_now[data_now["time"] > now - pd.Timedelta(days=7)]
     fig = px.line(last7, x="time", y="humidity", color="location",
@@ -123,6 +129,7 @@ with tab4:
         hide_index=True, width="stretch",
     )
 
+    spacer()
     col_add, col_del = st.columns(2)
 
     with col_add:
