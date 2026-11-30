@@ -55,12 +55,14 @@ def _to_num(x):
 
 
 def _simplify_weather(text):
-    """把氣象署的天氣描述（例如「多雲短暫陣雨」）簡化成 晴／多雲／雨"""
+    """把氣象署的天氣描述（例如「多雲短暫陣雨」）簡化成 晴／多雲／陰／雨"""
     text = str(text or "")
     if "雨" in text:
         return "雨"
     if text.startswith("晴"):
         return "晴"
+    if text.startswith("陰"):
+        return "陰"
     return "多雲"
 
 
