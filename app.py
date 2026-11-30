@@ -4,10 +4,12 @@ import streamlit as st
 
 from advice import make_advice, predict_risk
 from risk import calc_risk
+from ui import hero, load_css, risk_cards, weather_cards
 from weather import CITY_DATASETS, fetch_cwa_city, get_forecast, list_towns, parse_cwa, to_daily
 
-st.set_page_config(page_title="霉不了", page_icon="🍄", layout="wide")
-st.title("霉不了：AI 居家防霉預警")
+st.set_page_config(page_title="霉不了", page_icon="💧", layout="wide")
+load_css()
+hero("霉不了：AI 居家防霉預警", "結合室內感測與天氣預報，在發霉之前提醒你")
 
 df = pd.read_csv("data/sensor_data.csv", parse_dates=["time"])
 
@@ -55,19 +57,12 @@ risk = calc_risk(data_now)
 future = predict_risk(risk, forecast)
 tips, need_dehumidifier = make_advice(risk, future, forecast)
 
-icons = {"高": "🔴", "中": "🟡", "低": "🟢"}
-weather_icons = {"雨": "🌧️", "陰": "☁️", "多雲": "⛅", "晴": "☀️"}
-
 tab1, tab2, tab3 = st.tabs(["🏠 風險總覽", "🌦️ 天氣預警", "💡 建議與除濕機"])
 
 # ==================== 第 1 頁：風險總覽 ====================
 with tab1:
     st.subheader("各角落目前的發霉風險")
-    cols = st.columns(len(risk))
-    for col, (_, r) in zip(cols, risk.iterrows()):
-        col.metric(label=f"{icons[r['風險等級']]} {r['位置']}",
-                   value=f"{r['風險分數']} 分（{r['風險等級']}）")
-        col.caption(f"目前濕度 {r['目前濕度 (%)']}%　溫度 {r['目前溫度 (°C)']}°C")
+    risk_cards(risk)
 
     st.dataframe(risk, hide_index=True, width="stretch")
 
@@ -83,12 +78,7 @@ with tab1:
 with tab2:
     st.subheader("未來 7 天天氣預報")
     st.caption(f"資料來源：{weather_source}")
-    cols = st.columns(len(forecast))
-    for col, (_, f) in zip(cols, forecast.iterrows()):
-        col.markdown(f"**{f['date'].strftime('%m/%d')}**")
-        col.markdown(f"### {weather_icons[f['weather']]}")
-        col.caption(f["weather_text"])
-        col.caption(f"降雨 {f['rain_prob']}%\n\n濕度 {f['outdoor_rh']}%\n\n{f['temp']}°C")
+    weather_cards(forecast)
 
     st.subheader("未來 3 天預測風險")
     fig2 = px.line(future, x="日期", y="預測風險分數", color="位置", markers=True,
