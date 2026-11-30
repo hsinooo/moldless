@@ -56,7 +56,7 @@ future = predict_risk(risk, forecast)
 tips, need_dehumidifier = make_advice(risk, future, forecast)
 
 icons = {"高": "🔴", "中": "🟡", "低": "🟢"}
-weather_icons = {"雨": "🌧️", "多雲": "⛅", "晴": "☀️"}
+weather_icons = {"雨": "🌧️", "陰": "☁️", "多雲": "⛅", "晴": "☀️"}
 
 tab1, tab2, tab3 = st.tabs(["🏠 風險總覽", "🌦️ 天氣預警", "💡 建議與除濕機"])
 
