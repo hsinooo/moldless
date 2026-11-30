@@ -3,8 +3,9 @@ import plotly.express as px
 import streamlit as st
 
 from advice import make_advice, predict_risk
+from data_generator import PLACE_TYPES, add_device, delete_device, load_devices
 from risk import calc_risk
-from ui import hero, load_css, risk_cards, weather_cards
+from ui import hero, load_css, risk_cards, risk_legend, weather_cards
 from weather import CITY_DATASETS, fetch_cwa_city, get_forecast, list_towns, parse_cwa, to_daily
 
 st.set_page_config(page_title="霉不了", page_icon="💧", layout="wide")
@@ -57,11 +58,12 @@ risk = calc_risk(data_now)
 future = predict_risk(risk, forecast)
 tips, need_dehumidifier = make_advice(risk, future, forecast)
 
-tab1, tab2, tab3 = st.tabs(["🏠 風險總覽", "🌦️ 天氣預警", "💡 建議與除濕機"])
+tab1, tab2, tab3, tab4 = st.tabs(["🏠 風險總覽", "🌦️ 天氣預警", "💡 建議與除濕機", "⚙️ 裝置管理"])
 
 # ==================== 第 1 頁：風險總覽 ====================
 with tab1:
     st.subheader("各角落目前的發霉風險")
+    risk_legend()
     risk_cards(risk)
 
     st.dataframe(risk, hide_index=True, width="stretch")
@@ -110,3 +112,45 @@ with tab3:
     else:
         on = st.toggle("手動開啟除濕機")
         st.write("💨 除濕機運轉中" if on else "除濕機已關閉")
+
+# ==================== 第 4 頁：裝置管理 ====================
+with tab4:
+    st.subheader("我的溫濕度感測器")
+    st.caption("每台感測器放在家中一個容易發霉的角落。新增後會自動產生模擬資料（展示用）。")
+    devices = load_devices()
+    st.dataframe(
+        devices.rename(columns={"device_id": "裝置編號", "name": "名稱", "type": "放置位置", "added": "新增日期"}),
+        hide_index=True, width="stretch",
+    )
+
+    col_add, col_del = st.columns(2)
+
+    with col_add:
+        st.markdown("**➕ 新增裝置**")
+        with st.form("add_device", clear_on_submit=True):
+            new_name = st.text_input("裝置名稱", placeholder="例如：小孩房衣櫃")
+            new_type = st.selectbox("放置位置", list(PLACE_TYPES))
+            if st.form_submit_button("新增", type="primary"):
+                if not new_name.strip():
+                    st.error("請輸入裝置名稱")
+                elif new_name.strip() in devices["name"].values:
+                    st.error("已經有同名的裝置了")
+                else:
+                    add_device(new_name.strip(), new_type)
+                    st.toast(f"已新增「{new_name.strip()}」")
+                    st.rerun()
+
+    with col_del:
+        st.markdown("**🗑️ 刪除裝置**")
+        with st.form("delete_device"):
+            target = st.selectbox("選擇要刪除的裝置", devices["name"])
+            confirm = st.checkbox("我確定要刪除這台裝置和它的所有紀錄")
+            if st.form_submit_button("刪除"):
+                if len(devices) <= 1:
+                    st.error("至少要保留一台裝置")
+                elif not confirm:
+                    st.error("請先勾選確認")
+                else:
+                    delete_device(target)
+                    st.toast(f"已刪除「{target}」")
+                    st.rerun()

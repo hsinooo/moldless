@@ -72,6 +72,23 @@ def hero(title, subtitle):
                 unsafe_allow_html=True)
 
 
+def risk_legend():
+    """風險分數的顏色說明"""
+    chips = []
+    for level, text in [("低", "0～24 分"), ("中", "25～49 分"), ("高", "50～100 分")]:
+        bg, accent = RISK_STYLE[level]
+        chips.append(
+            f'<span style="background:{bg}; border:1.5px solid {accent}; color:{accent}; '
+            f'padding:3px 12px; border-radius:999px; font-size:0.85rem; font-weight:700; '
+            f'margin-right:8px;">{level}風險：{text}</span>'
+        )
+    st.markdown(
+        '<div style="margin:2px 0 10px;">' + "".join(chips) +
+        '<span style="font-size:0.8rem; color:#6B7A8C;">分數依最近 72 小時高濕度累積時數計算</span></div>',
+        unsafe_allow_html=True,
+    )
+
+
 def weather_cards(forecast):
     """把天氣預報畫成一排卡片"""
     cards = []
