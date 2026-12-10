@@ -25,11 +25,23 @@ CSS = """
 <style>
 /* 標題：淺灰色橫幅 */
 .hero {
-    background: #F2F4F7;
-    border-radius: 16px; padding: 20px 26px; margin-bottom: 18px;
+    background: #F2F4F7; text-align: center;
+    border-radius: 16px; padding: 20px 26px; margin-bottom: 28px;
 }
 .hero h1 { margin: 0; padding: 0; font-size: 2.3rem; color: #1F2D3D; }
 .hero p { margin: 6px 0 0; color: #4A5A6C; }
+/* 分頁按鈕：平均分配整排寬度、字放大，比較好點 */
+.stTabs [role="tablist"] { gap: 8px; width: 100%; }
+.stTabs [role="tab"] {
+    flex: 1; display: flex; justify-content: center; align-items: center;
+    padding: 12px 8px; border-radius: 12px 12px 0 0;
+    background: #F2F4F7; cursor: pointer;
+}
+.stTabs [role="tab"] p { font-size: 1.05rem; font-weight: 600; margin: 0; }
+.stTabs [role="tab"][aria-selected="true"] { background: #EAF3FD; }
+.stTabs [role="tab"]:focus, .stTabs [role="tab"]:focus-visible { outline: none; box-shadow: none; }
+/* 分頁按鈕和下面內容之間留空 */
+.stTabs [role="tabpanel"] { padding-top: 32px; }
 .card-row { display: flex; gap: 12px; flex-wrap: wrap; margin: 8px 0 20px; }
 .card {
     flex: 1 1 120px; min-width: 120px;
