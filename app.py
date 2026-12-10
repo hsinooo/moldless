@@ -8,9 +8,15 @@ from risk import calc_risk
 from ui import hero, load_css, risk_cards, risk_legend, weather_cards
 from weather import CITY_DATASETS, fetch_cwa_city, get_forecast, list_towns, parse_cwa, to_daily
 
-st.set_page_config(page_title="霉不了", page_icon="💧", layout="wide")
+st.set_page_config(page_title="AI 居家防霉預警系統", page_icon="💧", layout="wide")
 load_css()
-hero("霉不了：AI 居家防霉預警", "結合室內感測與天氣預報，在發霉之前提醒你")
+hero("AI 居家防霉預警系統", "結合室內感測與天氣預報，在發霉之前提醒你")
+
+
+def spacer(height=32):
+    """在區塊之間留一段空白"""
+    st.markdown(f'<div style="height:{height}px"></div>', unsafe_allow_html=True)
+
 
 df = pd.read_csv("data/sensor_data.csv", parse_dates=["time"])
 
@@ -58,11 +64,7 @@ risk = calc_risk(data_now)
 future = predict_risk(risk, forecast)
 tips, need_dehumidifier = make_advice(risk, future, forecast)
 
-def spacer(height=32):
-    """在區塊之間留一段空白"""
-    st.markdown(f'<div style="height:{height}px"></div>', unsafe_allow_html=True)
-
-
+spacer(16)
 tab1, tab2, tab3, tab4 = st.tabs(["🏠 風險總覽", "🌦️ 天氣預警", "💡 建議與除濕機", "⚙️ 裝置管理"])
 
 # ==================== 第 1 頁：風險總覽 ====================
@@ -88,6 +90,7 @@ with tab2:
     st.caption(f"資料來源：{weather_source}")
     weather_cards(forecast)
 
+    spacer()
     st.subheader("未來 3 天預測風險")
     fig2 = px.line(future, x="日期", y="預測風險分數", color="位置", markers=True,
                    range_y=[0, 100])
@@ -108,6 +111,7 @@ with tab3:
     for t in tips:
         st.info(t)
 
+    spacer()
     st.subheader("除濕機控制（模擬）")
     auto = st.toggle("自動模式：依風險自動開關除濕機", value=True)
     if auto:
