@@ -55,7 +55,7 @@ def _to_num(x):
 
 
 def _simplify_weather(text):
-    """把氣象署的天氣描述（例如「多雲短暫陣雨」）簡化成 晴／多雲／陰／雨"""
+    """把氣象署的天氣描述（例如「多雲短暫陣雨」）簡化成 晴／多雲／雨"""
     text = str(text or "")
     if "雨" in text:
         return "雨"
@@ -117,12 +117,13 @@ def to_daily(df12, days=7):
             "date": date,
             "weather": _simplify_weather(weather_text),
             "weather_text": weather_text,
-            "rain_prob": int(rain_prob) if pd.notna(rain_prob) else 0,
+            # 氣象署後面幾天可能沒有降雨機率（給「-」），這時保留空值，畫面顯示「—」
+            "rain_prob": float(rain_prob) if pd.notna(rain_prob) else np.nan,
             "outdoor_rh": int(round(g["rh"].mean())) if g["rh"].notna().any() else 0,
             "temp": int(round(g["t"].mean())) if g["t"].notna().any() else 0,
         })
 
-    today = pd.Timestamp.now().normalize()
+    today = pd.Timestamp.now(tz="Asia/Taipei").tz_localize(None).normalize()
     daily = pd.DataFrame(rows)
     daily = daily[daily["date"] > today]          # 只留明天以後
     return daily.head(days).reset_index(drop=True)

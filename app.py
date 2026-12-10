@@ -1,9 +1,11 @@
+import io
+
 import pandas as pd
 import plotly.express as px
 import streamlit as st
 
 from advice import make_advice, predict_risk
-from data_generator import PLACE_TYPES, add_device, delete_device, load_devices
+from data_generator import PLACE_TYPES, add_device, delete_device, load_devices, load_sensor_data, now_taipei
 from risk import calc_risk
 from ui import hero, load_css, risk_cards, risk_legend, weather_cards
 from weather import CITY_DATASETS, fetch_cwa_city, get_forecast, list_towns, parse_cwa, to_daily
@@ -18,12 +20,21 @@ def spacer(height=32):
     st.markdown(f'<div style="height:{height}px"></div>', unsafe_allow_html=True)
 
 
-df = pd.read_csv("data/sensor_data.csv", parse_dates=["time"])
+# 室內溫濕度：模擬資料，每次打開都產生「到現在為止的最近 30 天」，會跟著時間往前走
+@st.cache_data(ttl=600)  # 10 分鐘內重複打開不用重算
+def load_data(devices_csv_text, end):
+    devices = pd.read_csv(io.StringIO(devices_csv_text))
+    return load_sensor_data(devices, end)
+
+
+devices_now = load_devices()
+df = load_data(devices_now.to_csv(index=False), now_taipei().floor("10min"))
 
 # 讓使用者選「現在」是哪一天（展示用：可以回到過去任一天看當時的風險）
 dates = sorted(df["time"].dt.date.unique())[3:]
 now_date = st.select_slider("選擇查看日期（展示用）", options=dates, value=dates[-1])
-now = pd.Timestamp(now_date) + pd.Timedelta(hours=23, minutes=50)
+is_today = now_date == dates[-1]
+now = df["time"].max() if is_today else pd.Timestamp(now_date) + pd.Timedelta(hours=23, minutes=50)
 data_now = df[df["time"] <= now]
 
 # ---- 天氣預報：有授權碼就用氣象署真實預報，否則用模擬預報 ----
@@ -41,7 +52,10 @@ use_real = st.toggle("使用中央氣象署即時預報", value=api_key is not N
                      disabled=api_key is None)
 weather_source = "模擬預報"
 forecast = get_forecast(now_date)
-if use_real:
+if use_real and not is_today:
+    # 氣象署只有「從今天開始」的預報，查不到過去某一天當時的預報
+    st.info("目前查看的是過去的日期，氣象署只提供今天起的預報，所以這裡改用模擬預報。把日期拉到最右邊（今天）就會使用真實預報。")
+elif use_real:
     c1, c2 = st.columns(2)
     city = c1.selectbox("縣市", list(CITY_DATASETS), index=list(CITY_DATASETS).index("新北市"))
     try:
@@ -100,8 +114,10 @@ with tab2:
 
     high_soon = future.query("預測等級 == '高'")
     if len(high_soon) > 0:
-        first = high_soon.iloc[0]
-        st.error(f"⚠️ 預警：{first['位置']} 預計在 {first['日期']} 達到高風險！")
+        # 每個角落列出「最早」達到高風險的那一天
+        first_days = high_soon.groupby("位置", sort=False)["日期"].first()
+        lines = "\n".join(f"- {loc}：預計 {day} 達到高風險" for loc, day in first_days.items())
+        st.error(f"⚠️ 預警：未來 3 天有 {len(first_days)} 個角落會達到高風險\n\n{lines}")
     else:
         st.success("未來 3 天沒有角落會達到高風險。")
 

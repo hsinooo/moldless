@@ -28,7 +28,7 @@ CSS = """
     background: #F2F4F7; text-align: center;
     border-radius: 16px; padding: 20px 26px; margin-bottom: 28px;
 }
-.hero h1 { margin: 0; padding: 0; font-size: 2.3rem; color: #1F2D3D; }
+.hero .hero-title { margin: 0; font-size: 2.3rem; font-weight: 700; line-height: 1.3; color: #1F2D3D; }
 .hero p { margin: 6px 0 0; color: #4A5A6C; }
 /* 分頁按鈕：平均分配整排寬度、字放大，比較好點 */
 .stTabs [role="tablist"] { gap: 8px; width: 100%; }
@@ -80,7 +80,7 @@ def load_css():
 
 def hero(title, subtitle):
     """頁面最上方的標題橫幅"""
-    st.markdown(f'<div class="hero"><h1>{title}</h1><p>{subtitle}</p></div>',
+    st.markdown(f'<div class="hero"><div class="hero-title">{title}</div><p>{subtitle}</p></div>',
                 unsafe_allow_html=True)
 
 
@@ -106,6 +106,9 @@ def weather_cards(forecast):
     cards = []
     for _, f in forecast.iterrows():
         icon, bg, accent = WEATHER_STYLE.get(f["weather"], WEATHER_STYLE["多雲"])
+        has_rain = f["rain_prob"] == f["rain_prob"]  # 不是空值（NaN）
+        rain_text = f"{int(f['rain_prob'])}%" if has_rain else "—（無資料）"
+        rain_bar = int(f["rain_prob"]) if has_rain else 0
         cards.append(f"""
 <div class="card" style="--bg:{bg}; --accent:{accent};">
   <div class="date">{f['date'].strftime('%m/%d')}</div>
@@ -113,8 +116,8 @@ def weather_cards(forecast):
   <div class="icon">{icon}</div>
   <div class="desc">{f['weather_text']}</div>
   <div class="temp">{f['temp']}°C</div>
-  <div class="stat">降雨 {f['rain_prob']}%</div>
-  <div class="bar"><div style="width:{f['rain_prob']}%"></div></div>
+  <div class="stat">降雨 {rain_text}</div>
+  <div class="bar"><div style="width:{rain_bar}%"></div></div>
   <div class="stat">濕度 {f['outdoor_rh']}%</div>
   <div class="bar"><div style="width:{f['outdoor_rh']}%"></div></div>
 </div>""")

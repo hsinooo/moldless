@@ -52,5 +52,6 @@ def calc_risk(df):
 
 
 if __name__ == "__main__":
-    data = pd.read_csv("data/sensor_data.csv", parse_dates=["time"])
+    from data_generator import load_sensor_data
+    data = load_sensor_data()
     print(calc_risk(data).to_string(index=False))
