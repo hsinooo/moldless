@@ -93,12 +93,12 @@ COLOR_MAP = {name: PALETTE[i % len(PALETTE)] for i, name in enumerate(devices_no
 tips, need_dehumidifier = make_advice(risk, future, forecast)
 
 spacer(16)
-TAB_NAMES = ["🏠 風險總覽", "🌦️ 天氣預警", "💡 建議與除濕機", "⚙️ 裝置管理"]
+TAB_NAMES = ["🌦️ 天氣預警", "🏠 風險總覽", "💡 建議與除濕機", "⚙️ 裝置管理"]
 try:
     # 新版 Streamlit 可以給分頁一個 key，切換開關時會記住目前在哪一頁
-    tab1, tab2, tab3, tab4 = st.tabs(TAB_NAMES, key="main_tabs")
+    tab2, tab1, tab3, tab4 = st.tabs(TAB_NAMES, key="main_tabs")
 except TypeError:
-    tab1, tab2, tab3, tab4 = st.tabs(TAB_NAMES)
+    tab2, tab1, tab3, tab4 = st.tabs(TAB_NAMES)
 
 # ==================== 第 1 頁：風險總覽 ====================
 with tab1:
