@@ -52,28 +52,35 @@ use_real = st.toggle("使用中央氣象署即時預報", value=api_key is not N
                      disabled=api_key is None)
 weather_source = "模擬預報"
 forecast = get_forecast(now_date)
-if use_real:
-    # 縣市、鄉鎮區選單不管拉桿在哪一天都要顯示，這樣拉回過去再拉回今天，選擇才不會被重設
+if api_key is not None:
+    # 注意：這一區的元件數量要固定（開關打開或關掉都一樣），
+    # 不然下面的分頁會被重新建立，跳回第一頁「風險總覽」
     c1, c2 = st.columns(2)
-    city = c1.selectbox("縣市", list(CITY_DATASETS), index=list(CITY_DATASETS).index("新北市"), key="city")
+    msg_box = st.container()   # 放提示訊息的固定位置
+    city = c1.selectbox("縣市", list(CITY_DATASETS), index=list(CITY_DATASETS).index("新北市"),
+                        key="city", disabled=not use_real)
     try:
         city_data = load_city(api_key, city)
         towns = list_towns(city_data)
         default = towns.index("新莊區") if "新莊區" in towns else 0
-        town = c2.selectbox("鄉鎮區", towns, index=default, key=f"town_{city}")
-        if not is_today:
+        town = c2.selectbox("鄉鎮區", towns, index=default, key=f"town_{city}", disabled=not use_real)
+        if not use_real:
+            pass
+        elif not is_today:
             # 氣象署只有「從今天開始」的預報，查不到過去某一天當時的預報
-            st.info("目前查看的是過去的日期，氣象署只提供今天起的預報，所以這裡改用模擬預報。把日期拉到最右邊（今天）就會使用真實預報。")
+            msg_box.info("目前查看的是過去的日期，氣象署只提供今天起的預報，所以這裡改用模擬預報。把日期拉到最右邊（今天）就會使用真實預報。")
         else:
             real = to_daily(parse_cwa(city_data, town))
             if len(real) >= 3:
                 forecast = real
                 weather_source = f"中央氣象署開放資料平臺（{city}{town} 鄉鎮天氣預報－未來一週）"
             else:
-                st.warning("氣象署資料筆數不足，先改用模擬預報。")
+                msg_box.warning("氣象署資料筆數不足，先改用模擬預報。")
     except Exception:
-        # 不把錯誤細節印在網頁上，因為網址裡含有授權碼
-        st.warning("氣象署資料暫時抓不到，先改用模擬預報。")
+        c2.selectbox("鄉鎮區", ["—"], disabled=True, key="town_error")
+        if use_real:
+            # 不把錯誤細節印在網頁上，因為網址裡含有授權碼
+            msg_box.warning("氣象署資料暫時抓不到，先改用模擬預報。")
 
 # 先把三頁都會用到的資料算好
 risk = calc_risk(data_now)
@@ -86,7 +93,12 @@ COLOR_MAP = {name: PALETTE[i % len(PALETTE)] for i, name in enumerate(devices_no
 tips, need_dehumidifier = make_advice(risk, future, forecast)
 
 spacer(16)
-tab1, tab2, tab3, tab4 = st.tabs(["🏠 風險總覽", "🌦️ 天氣預警", "💡 建議與除濕機", "⚙️ 裝置管理"])
+TAB_NAMES = ["🏠 風險總覽", "🌦️ 天氣預警", "💡 建議與除濕機", "⚙️ 裝置管理"]
+try:
+    # 新版 Streamlit 可以給分頁一個 key，切換開關時會記住目前在哪一頁
+    tab1, tab2, tab3, tab4 = st.tabs(TAB_NAMES, key="main_tabs")
+except TypeError:
+    tab1, tab2, tab3, tab4 = st.tabs(TAB_NAMES)
 
 # ==================== 第 1 頁：風險總覽 ====================
 with tab1:
