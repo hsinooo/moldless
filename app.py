@@ -93,46 +93,26 @@ COLOR_MAP = {name: PALETTE[i % len(PALETTE)] for i, name in enumerate(devices_no
 tips, need_dehumidifier = make_advice(risk, future, forecast)
 
 spacer(16)
-TAB_NAMES = ["🌦️ 天氣預警", "🏠 風險總覽", "💡 建議與除濕機", "⚙️ 裝置管理"]
+TAB_NAMES = ["🏠 風險總覽", "🌦️ 天氣預報", "💡 建議與除濕機", "⚙️ 裝置管理"]
 try:
     # 新版 Streamlit 可以給分頁一個 key，切換開關時會記住目前在哪一頁
-    tab2, tab1, tab3, tab4 = st.tabs(TAB_NAMES, key="main_tabs")
+    tab1, tab2, tab3, tab4 = st.tabs(TAB_NAMES, key="main_tabs")
 except TypeError:
-    tab2, tab1, tab3, tab4 = st.tabs(TAB_NAMES)
+    tab1, tab2, tab3, tab4 = st.tabs(TAB_NAMES)
 
-# ==================== 第 1 頁：風險總覽 ====================
+# ==================== 第 1 頁：風險總覽（現在 → 過去 → 未來） ====================
 with tab1:
+    # ---- 現在 ----
     st.subheader("各角落目前的發霉風險")
     risk_legend()
     risk_cards(risk)
 
     st.dataframe(risk, hide_index=True, width="stretch")
 
+    # ---- 未來 ----
     spacer()
-    st.subheader("最近 7 天濕度變化")
-    last7 = data_now[data_now["time"] > now - pd.Timedelta(days=7)]
-    fig = px.line(last7, x="time", y="humidity", color="location", color_discrete_map=COLOR_MAP,
-                  category_orders={"location": list(COLOR_MAP)},
-                  labels={"time": "時間", "humidity": "相對濕度 (%)", "location": "位置"})
-    fig.add_hline(y=80, line_dash="dash", line_color="red", annotation_text="80% 高風險")
-    fig.add_hline(y=70, line_dash="dot", line_color="orange", annotation_text="70% 注意")
-    st.plotly_chart(fig, width="stretch")
-
-# ==================== 第 2 頁：天氣預警 ====================
-with tab2:
-    st.subheader("未來 7 天天氣預報")
-    st.caption(f"資料來源：{weather_source}")
-    weather_cards(forecast)
-
-    spacer()
-    st.subheader("未來 3 天預測風險")
-    fig2 = px.line(future, x="日期", y="預測風險分數", color="位置", markers=True,
-                   color_discrete_map=COLOR_MAP, category_orders={"位置": list(COLOR_MAP)},
-                   range_y=[0, 100])
-    st.caption("第一個點是目前的分數，之後每天依天氣預報加減：室外濕度越高、降雨機率越高，分數加越多；晴朗乾燥的日子會減分。")
-    fig2.add_hline(y=50, line_dash="dash", line_color="red", annotation_text="高風險")
-    fig2.add_hline(y=25, line_dash="dot", line_color="orange", annotation_text="中風險")
-    st.plotly_chart(fig2, width="stretch")
+    st.subheader("未來 3 天發霉風險預測")
+    st.caption("每條線是一個感測器。第一個點是目前的分數，之後每天依天氣預報加減：室外濕度越高、降雨機率越高，分數加越多；晴朗乾燥的日子會減分。")
 
     high_soon = future[~future["起點"]].query("預測等級 == '高'")
     if len(high_soon) > 0:
@@ -142,6 +122,33 @@ with tab2:
         st.error(f"⚠️ 預警：未來 3 天有 {len(first_days)} 個角落會達到高風險\n\n{lines}")
     else:
         st.success("未來 3 天沒有角落會達到高風險。")
+
+    fig2 = px.line(future, x="日期", y="預測風險分數", color="位置", markers=True,
+                   color_discrete_map=COLOR_MAP, category_orders={"位置": list(COLOR_MAP)},
+                   range_y=[0, 100], labels={"預測風險分數": "發霉風險分數"})
+    fig2.add_hline(y=50, line_dash="dash", line_color="red", annotation_text="高風險")
+    fig2.add_hline(y=25, line_dash="dot", line_color="orange", annotation_text="中風險")
+    st.plotly_chart(fig2, width="stretch")
+    st.caption(f"預測用的天氣：{weather_source}（詳細請看「天氣預報」分頁）")
+
+    # ---- 過去 ----
+    spacer()
+    st.subheader("最近 7 天濕度變化")
+    st.caption("每條線是一個感測器量到的相對濕度。目前的風險分數，就是用最近 72 小時的濕度算出來的。")
+    last7 = data_now[data_now["time"] > now - pd.Timedelta(days=7)]
+    fig = px.line(last7, x="time", y="humidity", color="location", color_discrete_map=COLOR_MAP,
+                  category_orders={"location": list(COLOR_MAP)},
+                  labels={"time": "時間", "humidity": "相對濕度 (%)", "location": "位置"})
+    fig.add_hline(y=80, line_dash="dash", line_color="red", annotation_text="80% 高風險")
+    fig.add_hline(y=70, line_dash="dot", line_color="orange", annotation_text="70% 注意")
+    st.plotly_chart(fig, width="stretch")
+
+# ==================== 第 2 頁：天氣預報 ====================
+with tab2:
+    st.subheader("未來 7 天天氣預報")
+    st.caption(f"資料來源：{weather_source}")
+    weather_cards(forecast)
+    st.caption("前 3 天的天氣會用來推算「風險總覽」裡的未來 3 天發霉風險預測。")
 
 # ==================== 第 3 頁：建議與除濕機 ====================
 with tab3:
