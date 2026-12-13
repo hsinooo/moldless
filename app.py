@@ -52,23 +52,25 @@ use_real = st.toggle("使用中央氣象署即時預報", value=api_key is not N
                      disabled=api_key is None)
 weather_source = "模擬預報"
 forecast = get_forecast(now_date)
-if use_real and not is_today:
-    # 氣象署只有「從今天開始」的預報，查不到過去某一天當時的預報
-    st.info("目前查看的是過去的日期，氣象署只提供今天起的預報，所以這裡改用模擬預報。把日期拉到最右邊（今天）就會使用真實預報。")
-elif use_real:
+if use_real:
+    # 縣市、鄉鎮區選單不管拉桿在哪一天都要顯示，這樣拉回過去再拉回今天，選擇才不會被重設
     c1, c2 = st.columns(2)
-    city = c1.selectbox("縣市", list(CITY_DATASETS), index=list(CITY_DATASETS).index("新北市"))
+    city = c1.selectbox("縣市", list(CITY_DATASETS), index=list(CITY_DATASETS).index("新北市"), key="city")
     try:
         city_data = load_city(api_key, city)
         towns = list_towns(city_data)
         default = towns.index("新莊區") if "新莊區" in towns else 0
-        town = c2.selectbox("鄉鎮區", towns, index=default)
-        real = to_daily(parse_cwa(city_data, town))
-        if len(real) >= 3:
-            forecast = real
-            weather_source = f"中央氣象署開放資料平臺（{city}{town} 鄉鎮天氣預報－未來一週）"
+        town = c2.selectbox("鄉鎮區", towns, index=default, key=f"town_{city}")
+        if not is_today:
+            # 氣象署只有「從今天開始」的預報，查不到過去某一天當時的預報
+            st.info("目前查看的是過去的日期，氣象署只提供今天起的預報，所以這裡改用模擬預報。把日期拉到最右邊（今天）就會使用真實預報。")
         else:
-            st.warning("氣象署資料筆數不足，先改用模擬預報。")
+            real = to_daily(parse_cwa(city_data, town))
+            if len(real) >= 3:
+                forecast = real
+                weather_source = f"中央氣象署開放資料平臺（{city}{town} 鄉鎮天氣預報－未來一週）"
+            else:
+                st.warning("氣象署資料筆數不足，先改用模擬預報。")
     except Exception:
         # 不把錯誤細節印在網頁上，因為網址裡含有授權碼
         st.warning("氣象署資料暫時抓不到，先改用模擬預報。")
