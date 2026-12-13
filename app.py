@@ -77,7 +77,12 @@ if use_real:
 
 # 先把三頁都會用到的資料算好
 risk = calc_risk(data_now)
-future = predict_risk(risk, forecast)
+start_label = "今天" if is_today else f"{now_date:%m/%d}（查看日）"
+future = predict_risk(risk, forecast, start_label)
+
+# 每個角落固定一個顏色，所有圖表都一樣，比較不會看錯
+PALETTE = ["#2F6FD0", "#8FC1F2", "#E5483B", "#F2A7A0", "#F0A500", "#7C9CC0", "#9B6BD3", "#3BB08F"]
+COLOR_MAP = {name: PALETTE[i % len(PALETTE)] for i, name in enumerate(devices_now["name"])}
 tips, need_dehumidifier = make_advice(risk, future, forecast)
 
 spacer(16)
@@ -94,7 +99,8 @@ with tab1:
     spacer()
     st.subheader("最近 7 天濕度變化")
     last7 = data_now[data_now["time"] > now - pd.Timedelta(days=7)]
-    fig = px.line(last7, x="time", y="humidity", color="location",
+    fig = px.line(last7, x="time", y="humidity", color="location", color_discrete_map=COLOR_MAP,
+                  category_orders={"location": list(COLOR_MAP)},
                   labels={"time": "時間", "humidity": "相對濕度 (%)", "location": "位置"})
     fig.add_hline(y=80, line_dash="dash", line_color="red", annotation_text="80% 高風險")
     fig.add_hline(y=70, line_dash="dot", line_color="orange", annotation_text="70% 注意")
@@ -109,12 +115,14 @@ with tab2:
     spacer()
     st.subheader("未來 3 天預測風險")
     fig2 = px.line(future, x="日期", y="預測風險分數", color="位置", markers=True,
+                   color_discrete_map=COLOR_MAP, category_orders={"位置": list(COLOR_MAP)},
                    range_y=[0, 100])
+    st.caption("第一個點是目前的分數，之後每天依天氣預報加減：室外濕度越高、降雨機率越高，分數加越多；晴朗乾燥的日子會減分。")
     fig2.add_hline(y=50, line_dash="dash", line_color="red", annotation_text="高風險")
     fig2.add_hline(y=25, line_dash="dot", line_color="orange", annotation_text="中風險")
     st.plotly_chart(fig2, width="stretch")
 
-    high_soon = future.query("預測等級 == '高'")
+    high_soon = future[~future["起點"]].query("預測等級 == '高'")
     if len(high_soon) > 0:
         # 每個角落列出「最早」達到高風險的那一天
         first_days = high_soon.groupby("位置", sort=False)["日期"].first()
